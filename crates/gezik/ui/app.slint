@@ -1,4 +1,4 @@
-import { Palette } from "std-widgets.slint";
+﻿import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Glyph } from "glyphs.slint";
 import { CrumbItem } from "widgets/breadcrumb.slint";
@@ -79,6 +79,35 @@ export component AppWindow inherits Window {
     preferred-width: 900px;
     preferred-height: 600px;
     background: Theme.chrome;
+    // Window background picture (behind everything).
+    if Theme.window-background-enabled && Theme.window-background-image.width > 0: Image {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        source: Theme.window-background-image;
+        image-fit: Theme.window-background-fit == 0 ? ImageFit.cover
+                 : Theme.window-background-fit == 1 ? ImageFit.contain
+                 : Theme.window-background-fit == 2 ? ImageFit.fill
+                 : ImageFit.preserve;
+        horizontal-alignment: Theme.window-background-align-x < -0.33 ? ImageHorizontalAlignment.left
+                            : Theme.window-background-align-x >  0.33 ? ImageHorizontalAlignment.right
+                            : ImageHorizontalAlignment.center;
+        vertical-alignment: Theme.window-background-align-y < -0.33 ? ImageVerticalAlignment.top
+                          : Theme.window-background-align-y >  0.33 ? ImageVerticalAlignment.bottom
+                          : ImageVerticalAlignment.center;
+        opacity: Theme.window-background-opacity;
+    }
+
+    // Theme tint over the picture (Tessoa's "Overlay Opacity").
+    if Theme.window-background-enabled: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: Theme.chrome;
+        opacity: Theme.window-background-overlay-opacity;
+    }
 
     // macOS: the menu bar at the top of the screen (set from Rust there only; elsewhere there
     // is none). An item names the action whose shortcut it stands for; Rust plays that
@@ -1640,7 +1669,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: Theme.row-height;
-                background: Theme.chrome;
+                background: Theme.window-background-enabled ? transparent : Theme.chrome;
                 HorizontalLayout {
                     padding-left: Theme.inset + 4px;
                     padding-right: Theme.inset + 4px;

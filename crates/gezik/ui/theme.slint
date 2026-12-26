@@ -1,4 +1,4 @@
-// Every color and size in the UI comes from here. Rust (theme_bridge.rs) sets these
+﻿// Every color and size in the UI comes from here. Rust (theme_bridge.rs) sets these
 // values at startup and whenever the theme or settings change.
 export global Theme {
     in property <color> background;
@@ -68,6 +68,26 @@ export global Theme {
     in property <length> inset: 6px;
     // From settings.toml ([layout] reduce-motion), not from the theme.
     in property <bool> reduce-motion;
+    // Background images (set from Rust; see theme_bridge.rs).
+    in property <bool> window-background-enabled: false;
+    in property <image> window-background-image;
+    in property <float> window-background-opacity: 1.0;
+    in property <float> window-background-overlay-opacity: 0.32;
+    // 0 = cover (fill/crop), 1 = contain (fit), 2 = stretch, 3 = center/preserve
+    in property <int> window-background-fit: 0;
+    // -1..1, 0 = center
+    in property <float> window-background-align-x: 0.0;
+    in property <float> window-background-align-y: 0.0;
+    in property <bool> window-background-blur: false;
+    in property <bool> translucent-content-area: false;
+
+    in property <bool> list-background-enabled: false;
+    in property <image> list-background-image;
+    in property <float> list-background-opacity: 0.30;
+    in property <int> list-background-fit: 0;
+    in property <float> list-background-align-x: 0.0;
+    in property <float> list-background-align-y: 0.0;
+    in property <bool> list-background-blur: false;
 
     // Worked out from the values above; not theme keys.
     out property <length> font-size-small: round(font-size / 1px * 0.85) * 1px;
