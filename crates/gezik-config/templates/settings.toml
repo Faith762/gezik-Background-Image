@@ -1,4 +1,4 @@
-# Gezik settings. This file is portable: copy it to another computer (Windows,
+﻿# Gezik settings. This file is portable: copy it to another computer (Windows,
 # macOS or Linux) and it works the same. Changes apply as soon as you save.
 
 # "auto" follows the system light/dark mode. Or name a theme: "light", "dark",
@@ -34,6 +34,28 @@ sidebar = "left"
 density = "comfortable"
 # true: no fades on hover and popups.
 reduce-motion = false
+
+[background]
+# A picture behind the whole window: behind the toolbar, sidebar and file list.
+window-enabled = false
+# Full path to the picture (PNG or JPEG); it must not contain "..".
+window-picture = ""
+# Opacity of the picture itself: 0 (invisible) to 1 (solid).
+window-opacity = 1.0
+# How the picture is fitted: cover (crop), contain (fit), stretch, or center (original size).
+window-fit = "cover"   # cover | contain | stretch | center
+# Theme colour tint over the picture: 0 (no tint) to 1 (theme colour only).
+window-overlay-opacity = 0.32
+# Let the window picture show through the file list sheet.
+translucent-content = false
+# A second picture behind the file list only.
+list-enabled = false
+# Full path to the list picture.
+list-picture = ""
+# Opacity of the list picture, 0 to 1.
+list-opacity = 0.30
+# How the list picture is fitted.
+list-fit = "cover"   # cover | contain | stretch | center
 
 [view]
 # How folders look. A folder you change keeps its own view; "Apply to all folders"
