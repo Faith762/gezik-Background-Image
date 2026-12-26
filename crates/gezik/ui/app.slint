@@ -79,6 +79,8 @@ export component AppWindow inherits Window {
     preferred-width: 900px;
     preferred-height: 600px;
     background: Theme.chrome;
+    no-frame: true;
+    resize-border-width: 6px;
     // Window background picture (behind everything).
     if Theme.window-background-enabled && Theme.window-background-image.width > 0: Image {
         x: 0;
@@ -109,10 +111,16 @@ export component AppWindow inherits Window {
         opacity: Theme.window-background-overlay-opacity;
     }
 
-    // macOS: the menu bar at the top of the screen (set from Rust there only; elsewhere there
+         // macOS: the menu bar at the top of the screen (set from Rust there only; elsewhere there
     // is none). An item names the action whose shortcut it stands for; Rust plays that
     // shortcut to the window, so it does what the keys would do where the focus is.
     in property <bool> native-menu-bar;
+
+    // Frameless window controls, wired from Rust (windows.rs).
+    callback win-minimize();
+    callback win-toggle-maximize();
+    callback win-close();
+
     // Off while Rust plays an item's shortcut: Slint would take it for the item again.
     in property <bool> menu-keys: true;
     // The menu bar's keys come from the shortcuts in effect (`bar-key`, by the item's action);
@@ -1178,6 +1186,15 @@ export component AppWindow inherits Window {
             return reject;
         }
 
+                        // Frameless: dragging the tab strip moves the window. It sits behind the panes so
+        // tabs, the +, and the toolbar still receive their clicks.
+        WindowMoveArea {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: Theme.tab-strip-height;
+        }
+
         VerticalLayout {
             // One pane: it holds the sidebar and the preview in the row under its toolbar. Two:
             // the sidebar runs the window's height beside them, the preview after them (spec 10 §4.1).
@@ -1908,7 +1925,97 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        // The batch layers are built when they open and dropped when they close: kept hidden
+                // Frameless window buttons, top-left over the tab strip (the tab bar reserves 78 px).
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: 78px;
+            height: Theme.tab-strip-height;
+            background: transparent;
+
+            HorizontalLayout {
+                x: 4px;
+                y: (parent.height - 24px) / 2;
+                spacing: 2px;
+
+                // Minimize
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 4px;
+                    background: tbar-min.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.motion-hover; }
+                    accessible-role: button;
+                    accessible-label: @tr("Minimize");
+                    accessible-action-default => { root.win-minimize(); }
+                    Rectangle {
+                        x: 7px;
+                        y: 11px;
+                        width: 10px;
+                        height: 1px;
+                        background: Theme.foreground-muted;
+                    }
+                    tbar-min := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.win-minimize(); }
+                    }
+                }
+
+                // Maximize / Restore
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 4px;
+                    background: tbar-max.has-hover ? Theme.hover : transparent;
+                    animate background { duration: Theme.motion-hover; }
+                    accessible-role: button;
+                    accessible-label: @tr("Maximize");
+                    accessible-action-default => { root.win-toggle-maximize(); }
+                    Rectangle {
+                        x: 7px;
+                        y: 7px;
+                        width: 10px;
+                        height: 10px;
+                        border-width: 1px;
+                        border-color: Theme.foreground-muted;
+                    }
+                    tbar-max := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.win-toggle-maximize(); }
+                    }
+                }
+
+                // Close
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 4px;
+                    background: tbar-close.has-hover ? Theme.danger-background : transparent;
+                    animate background { duration: Theme.motion-hover; }
+                    accessible-role: button;
+                    accessible-label: @tr("Close");
+                    accessible-action-default => { root.win-close(); }
+                    Path {
+                        x: (parent.width - 8px) / 2;
+                        y: (parent.height - 8px) / 2;
+                        width: 8px;
+                        height: 8px;
+                        viewbox-width: 8;
+                        viewbox-height: 8;
+                        commands: Glyph.close;
+                        stroke: tbar-close.has-hover ? Theme.foreground : Theme.foreground-muted;
+                        stroke-width: 1.2px;
+                        stroke-line-cap: round;
+                    }
+                    tbar-close := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.win-close(); }
+                    }
+                }
+            }
+        }
+
+       // The batch layers are built when they open and dropped when they close: kept hidden
         // they cost idle memory. What they show and keep lives in the properties above.
         if root.rb-open: RenameBatch {
             x: 0;
