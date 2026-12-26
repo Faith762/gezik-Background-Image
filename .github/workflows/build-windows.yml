@@ -1,0 +1,25 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build (release, no LTO = fast)
+        run: cargo build --release -p gezik
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: gezik-windows
+          path: target/release/gezik.exe
