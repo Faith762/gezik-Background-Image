@@ -1,4 +1,4 @@
-//! Settings… (spec 14 §4): settings.toml's single settings in a window of their own. The rows
+﻿//! Settings… (spec 14 §4): settings.toml's single settings in a window of their own. The rows
 //! come from `gezik_config::schema`: descriptions and defaults from the template, values from the
 //! file's text as last read (the UI thread reads no file). A change is written at once through
 //! the settings writer's queue; the reload that follows updates every window and this one.
@@ -224,7 +224,7 @@ impl Shown {
             kind: match field.kind {
                 Kind::Bool => 0,
                 Kind::Choice(_) | Kind::Theme | Kind::Language => 1,
-                Kind::Int | Kind::Text | Kind::Path => 2,
+                Kind::Int | Kind::Float | Kind::Text | Kind::Path => 2,
                 Kind::List => 3,
                 Kind::Integration => 4,
             },

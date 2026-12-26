@@ -1,4 +1,4 @@
-// Hide the console window in release builds on Windows.
+﻿// Hide the console window in release builds on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
@@ -230,6 +230,7 @@ fn apply_to_window(window: &AppWindow, loaded: &Loaded) {
         theme_bridge::apply(window, theme);
     }
     theme_bridge::set_reduce_motion(window, loaded.settings.reduce_motion);
+    theme_bridge::apply_background(window, &loaded.settings.background);
     window.set_notice(notice_text(&loaded.warnings).into());
     window.set_sidebar_position(match loaded.settings.sidebar {
         SidebarPosition::Left => 0,

@@ -116,6 +116,66 @@ pub fn apply_global(global: &Theme<'_>, theme: &ResolvedTheme) {
 pub fn set_reduce_motion(window: &AppWindow, on: bool) {
     window.global::<Theme>().set_reduce_motion(on);
 }
+/// Loads background pictures from settings and pushes them into the Slint `Theme`.
+pub fn apply_background(window: &AppWindow, background: &gezik_config::settings::BackgroundSettings) {
+    let global = window.global::<Theme>();
+
+    global.set_window_background_enabled(background.window.enabled);
+    global.set_window_background_opacity(background.window.opacity);
+    global.set_window_background_overlay_opacity(background.window_overlay_opacity);
+    global.set_window_background_fit(fit_index(background.window.fit));
+    global.set_window_background_align_x(background.window.align_x);
+    global.set_window_background_align_y(background.window.align_y);
+    global.set_window_background_blur(background.window.blur);
+    global.set_translucent_content_area(background.translucent_content);
+
+    global.set_list_background_enabled(background.list.enabled);
+    global.set_list_background_opacity(background.list.opacity);
+    global.set_list_background_fit(fit_index(background.list.fit));
+    global.set_list_background_align_x(background.list.align_x);
+    global.set_list_background_align_y(background.list.align_y);
+    global.set_list_background_blur(background.list.blur);
+
+    if background.window.enabled {
+        if let Some(path) = &background.window.picture {
+            match slint::Image::load_from_path(std::path::Path::new(path)) {
+                Ok(img) => global.set_window_background_image(img),
+                Err(_) => {
+                    global.set_window_background_image(slint::Image::default());
+                    global.set_window_background_enabled(false);
+                }
+            }
+        } else {
+            global.set_window_background_enabled(false);
+        }
+    }
+
+    if background.list.enabled {
+        if let Some(path) = &background.list.picture {
+            match slint::Image::load_from_path(std::path::Path::new(path)) {
+                Ok(img) => global.set_list_background_image(img),
+                Err(_) => {
+                    global.set_list_background_image(slint::Image::default());
+                    global.set_list_background_enabled(false);
+                }
+            }
+        } else {
+            global.set_list_background_enabled(false);
+        }
+    }
+
+    window.window().request_redraw();
+}
+
+fn fit_index(fit: gezik_config::settings::BackgroundFit) -> i32 {
+    use gezik_config::settings::BackgroundFit;
+    match fit {
+        BackgroundFit::Cover => 0,
+        BackgroundFit::Contain => 1,
+        BackgroundFit::Fill => 2,
+        BackgroundFit::Preserve => 3,
+    }
+}
 
 #[cfg(test)]
 mod tests {
