@@ -1,4 +1,4 @@
-//! `settings.toml` (portable, may be synced) and `state.toml` (this machine only).
+﻿//! `settings.toml` (portable, may be synced) and `state.toml` (this machine only).
 
 use crate::Warning;
 use crate::pins::{PinEntry, find as find_pin, parse_pin};
@@ -420,12 +420,83 @@ pub struct BatchRenameState {
     pub include_extension: bool,
     pub rules: Vec<gezik_core::batch::rules::RuleEntry>,
 }
+/// How a background picture is fitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BackgroundFit {
+    #[default]
+    Cover,
+    Contain,
+    Fill,
+    Preserve,
+}
 
+impl BackgroundFit {
+    pub fn parse(text: &str) -> Option<BackgroundFit> {
+        match text {
+            "cover" => Some(BackgroundFit::Cover),
+            "contain" | "fit" => Some(BackgroundFit::Contain),
+            "stretch" | "fill" => Some(BackgroundFit::Fill),
+            "center" | "preserve" => Some(BackgroundFit::Preserve),
+            _ => None,
+        }
+    }
+}
+
+/// One background picture (`[background.window]` or `[background.list]`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageBackground {
+    pub enabled: bool,
+    pub picture: Option<String>,
+    /// 0.0..=1.0
+    pub opacity: f32,
+    pub fit: BackgroundFit,
+    /// -1.0..=1.0, 0 is center
+    pub align_x: f32,
+    pub align_y: f32,
+    pub blur: bool,
+}
+
+impl Default for ImageBackground {
+    fn default() -> Self {
+        ImageBackground {
+            enabled: false,
+            picture: None,
+            opacity: 1.0,
+            fit: BackgroundFit::Cover,
+            align_x: 0.0,
+            align_y: 0.0,
+            blur: false,
+        }
+    }
+}
+
+/// `[background]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackgroundSettings {
+    pub window: ImageBackground,
+    /// Overlay tint opacity over the window picture, 0.0..=1.0.
+    pub window_overlay_opacity: f32,
+    /// Let the background show through the file list sheet.
+    pub translucent_content: bool,
+    pub list: ImageBackground,
+}
+
+impl Default for BackgroundSettings {
+    fn default() -> Self {
+        BackgroundSettings {
+            window: ImageBackground::default(),
+            window_overlay_opacity: 0.32,
+            translucent_content: false,
+            list: ImageBackground::default(),
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub theme: ThemeChoice,
     pub theme_light: String,
     pub theme_dark: String,
+    pub background: BackgroundSettings,
     /// `language`: "auto" (the system's), a code ("tr", a lang folder file's) or "pseudo".
     pub language: String,
     pub sidebar: SidebarPosition,
@@ -502,6 +573,7 @@ impl Default for Settings {
             theme: ThemeChoice::Auto,
             theme_light: "light".to_owned(),
             theme_dark: "dark".to_owned(),
+            background: BackgroundSettings::default(),
             language: gezik_i18n::lang::AUTO.to_owned(),
             sidebar: SidebarPosition::Left,
             density: Density::Comfortable,
@@ -1075,6 +1147,11 @@ impl Settings {
         }
         if let Some(value) = table.get("highlight-rules") {
             settings.highlight_rules = crate::highlight_rules::parse_highlight_rules(value, file, warnings);
+        }         if let Some(value) = table.get("background") {
+            match value.as_table() {
+                Some(bg) => settings.background = parse_background(bg, file, warnings),
+                None => warnings.push(Warning::new(file, t!("{0}: expected a table, got {1}", "background", value))),
+            }
         }
         settings
     }
@@ -1088,7 +1165,94 @@ impl Settings {
         }
     }
 }
+fn parse_background(table: &toml::Table, file: &str, warnings: &mut Vec<Warning>) -> BackgroundSettings {
+    let mut out = BackgroundSettings::default();
+    let mut warn = |text: String| warnings.push(Warning::new(file, text));
 
+    if let Some(value) = table.get("translucent-content") {
+        match value.as_bool() {
+            Some(on) => out.translucent_content = on,
+            None => warn(t!("{0}: expected true or false, got {1}", "background.translucent-content", value)),
+        }
+    }
+    if let Some(value) = table.get("window-overlay-opacity") {
+        match value.as_float().or_else(|| value.as_integer().map(|n| n as f64)) {
+            Some(f) if (0.0..=1.0).contains(&f) => out.window_overlay_opacity = f as f32,
+            _ => warn(t!(
+                "{0}: expected a number from 0 to 1, got {1}",
+                "background.window-overlay-opacity",
+                value
+            )),
+        }
+    }
+    out.window = parse_image_background(table, "window-", "background.window", file, warnings);
+    out.list = parse_image_background(table, "list-", "background.list", file, warnings);
+    out
+}
+
+fn parse_image_background(
+    table: &toml::Table,
+    prefix: &str,
+    path: &str,
+    file: &str,
+    warnings: &mut Vec<Warning>,
+) -> ImageBackground {
+    let mut out = ImageBackground::default();
+    let mut warn = |text: String| warnings.push(Warning::new(file, text));
+    let get = |key: &str| table.get(&format!("{prefix}{key}"));
+
+    if let Some(value) = get("enabled") {
+        match value.as_bool() {
+            Some(on) => out.enabled = on,
+            None => warn(t!("{0}: expected true or false, got {1}", format!("{path}.enabled"), value)),
+        }
+    }
+    if let Some(value) = get("picture") {
+        match value.as_str().map(str::trim) {
+            Some("") => {}
+            Some(p) if crate::paths::has_parent_segment(p) => {
+                warn(t!("{0}: \"{1}\" must not contain \"..\"", format!("{path}.picture"), p))
+            }
+            Some(p) => out.picture = Some(p.to_owned()),
+            None => warn(t!("{0}: expected text, got {1}", format!("{path}.picture"), value)),
+        }
+    }
+    if let Some(value) = get("opacity") {
+        match value.as_float().or_else(|| value.as_integer().map(|n| n as f64)) {
+            Some(f) if (0.0..=1.0).contains(&f) => out.opacity = f as f32,
+            _ => warn(t!("{0}: expected a number from 0 to 1, got {1}", format!("{path}.opacity"), value)),
+        }
+    }
+    if let Some(value) = get("fit") {
+        match value.as_str().and_then(BackgroundFit::parse) {
+            Some(fit) => out.fit = fit,
+            None => warn(t!(
+                "{0}: expected \"cover\", \"contain\", \"stretch\" or \"center\", got {1}",
+                format!("{path}.fit"),
+                value
+            )),
+        }
+    }
+    if let Some(value) = get("align-x") {
+        match value.as_float().or_else(|| value.as_integer().map(|n| n as f64)) {
+            Some(f) if (-1.0..=1.0).contains(&f) => out.align_x = f as f32,
+            _ => warn(t!("{0}: expected a number from -1 to 1, got {1}", format!("{path}.align-x"), value)),
+        }
+    }
+    if let Some(value) = get("align-y") {
+        match value.as_float().or_else(|| value.as_integer().map(|n| n as f64)) {
+            Some(f) if (-1.0..=1.0).contains(&f) => out.align_y = f as f32,
+            _ => warn(t!("{0}: expected a number from -1 to 1, got {1}", format!("{path}.align-y"), value)),
+        }
+    }
+    if let Some(value) = get("blur") {
+        match value.as_bool() {
+            Some(on) => out.blur = on,
+            None => warn(t!("{0}: expected true or false, got {1}", format!("{path}.blur"), value)),
+        }
+    }
+    out
+}
 fn parse_view(table: &toml::Table, file: &str, warnings: &mut Vec<Warning>) -> ViewDefaults {
     let mut out = ViewDefaults::default();
     if let Some(mode) =
