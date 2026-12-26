@@ -1,4 +1,4 @@
-//! The settings window's fields and the template's key lines (spec 14 §3.3), apart from the
+﻿//! The settings window's fields and the template's key lines (spec 14 §3.3), apart from the
 //! rest of `schema` because `gezik-lang` (gezik-i18n) includes this file to put every title,
 //! description and choice in the translations' template (spec 15 §7): std and `tx!` only.
 
@@ -53,6 +53,7 @@ pub enum Kind {
     /// One of these; "true"/"false" are written as booleans, digits as a number.
     Choice(&'static [&'static str]),
     Int,
+    Float,
     Text,
     Path,
     /// A theme's id: the built-ins and the themes folder's (`theme` also "auto").
@@ -128,7 +129,7 @@ const THREADS: &[&str] = &[
     "16",
 ];
 
-use Kind::{Bool, Choice, Int, Integration, Language, List, Path, Text, Theme};
+use Kind::{Bool, Choice, Float, Int, Integration, Language, List, Path, Text, Theme};
 use Page::{Advanced, Appearance, FilesAndTools, General, Keyboard, Layouts, System, Tags};
 
 /// Every setting the window shows, in its order.
@@ -174,7 +175,36 @@ pub const FIELDS: &[Field] = &[
         Appearance,
         Choice(&[tx!("choice:layout.density" => "compact"), tx!("choice:layout.density" => "comfortable")]),
     ),
-    f(Some("layout"), "reduce-motion", Appearance, Bool),
+        f(Some("background"), "window-enabled", Appearance, Bool),
+    f(Some("background"), "window-picture", Appearance, Path),
+    f(Some("background"), "window-opacity", Appearance, Float),
+    f(
+        Some("background"),
+        "window-fit",
+        Appearance,
+        Choice(&[
+            tx!("choice:background.window-fit" => "cover"),
+            tx!("choice:background.window-fit" => "contain"),
+            tx!("choice:background.window-fit" => "stretch"),
+            tx!("choice:background.window-fit" => "center"),
+        ]),
+    ),
+    f(Some("background"), "window-overlay-opacity", Appearance, Float),
+    f(Some("background"), "translucent-content", Appearance, Bool),
+    f(Some("background"), "list-enabled", Appearance, Bool),
+    f(Some("background"), "list-picture", Appearance, Path),
+    f(Some("background"), "list-opacity", Appearance, Float),
+    f(
+        Some("background"),
+        "list-fit",
+        Appearance,
+        Choice(&[
+            tx!("choice:background.list-fit" => "cover"),
+            tx!("choice:background.list-fit" => "contain"),
+            tx!("choice:background.list-fit" => "stretch"),
+            tx!("choice:background.list-fit" => "center"),
+        ]),
+    ),
     f(
         Some("view"),
         "icons",
