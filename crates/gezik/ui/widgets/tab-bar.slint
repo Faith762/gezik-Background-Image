@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+﻿import { Theme } from "../theme.slint";
 import { Glyph } from "../glyphs.slint";
 
 export struct TabItem {
@@ -51,7 +51,7 @@ export component TabBar inherits Rectangle {
     changed tab-count => { root.cancel-drag(); }
 
     height: Theme.tab-strip-height;
-    background: Theme.chrome;
+    background: Theme.window-background-enabled ? transparent : Theme.chrome;
     accessible-role: tab-list;
 
     function cancel-drag() {
