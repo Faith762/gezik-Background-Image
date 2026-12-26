@@ -1,4 +1,4 @@
-//! What the settings window shows of `settings.toml` (spec 14 §3.3): every single setting, its
+﻿//! What the settings window shows of `settings.toml` (spec 14 §3.3): every single setting, its
 //! page and its kind of control. The descriptions and defaults come from the template's
 //! comments and values (already in the exe), the values from the file's text; the tests bind
 //! the three (the template, this list and `Settings::parse`), so a setting added to the template
@@ -117,6 +117,7 @@ pub fn literal(kind: Kind, input: &str) -> Option<String> {
     match kind {
         Kind::Bool => matches!(input, "true" | "false").then(|| input.to_owned()),
         Kind::Int => input.parse::<i64>().ok().map(|n| n.to_string()),
+        Kind::Float => input.parse::<f64>().ok().filter(|n| n.is_finite()).map(|n| n.to_string()),
         Kind::Choice(options) if !options.contains(&input) => None,
         Kind::Choice(_) if matches!(input, "true" | "false") || input.bytes().all(|b| b.is_ascii_digit()) => {
             Some(input.to_owned())
