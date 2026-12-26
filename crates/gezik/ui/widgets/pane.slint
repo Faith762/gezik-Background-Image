@@ -562,6 +562,7 @@ export component PaneView inherits Rectangle {
     body := VerticalLayout {
         tab-bar := TabBar {
             tabs: root.tabs;
+            left-inset: root.index == 0 ? 78px : 0px;
             drop-tab: root.drop-tab;
             marked: root.dual && root.active;
             synced: root.synced;
