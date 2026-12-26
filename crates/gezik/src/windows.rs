@@ -1,4 +1,4 @@
-//! The windows of the process (spec 10 §9.3): a register of them in focus order, the window
+﻿//! The windows of the process (spec 10 §9.3): a register of them in focus order, the window
 //! whose event is being handled, and the parts each window has of its own ([`Slot`]).
 //!
 //! A module's window parts sit in a [`Slot`]; its `with_current` reaches the [`current`]
@@ -1033,6 +1033,41 @@ fn build(id: WindowId, window: &AppWindow, opening: Opening, process: &Process) 
         });
     }
     window.window().on_close_requested(move || close_requested(id));
+    // Frameless window's own minimize / maximize-restore / close buttons (app.slint).
+    window.on_win_minimize({
+        let weak = window.as_weak();
+        move || {
+            if let Some(w) = weak.upgrade() {
+                w.window().with_winit_window(|native| {
+                    native.set_minimized(true);
+                });
+            }
+        }
+    });
+    window.on_win_toggle_maximize({
+        let weak = window.as_weak();
+        move || {
+            if let Some(w) = weak.upgrade() {
+                w.window().with_winit_window(|native| {
+                    let maximized = native.is_maximized();
+                    native.set_maximized(!maximized);
+                });
+            }
+        }
+    });
+    window.on_win_close({
+        let weak = window.as_weak();
+        move || {
+            // Route through the same close path as the system close button
+            // (tray hide, running-jobs question, saving, quit).
+            let response = close_requested(id);
+            if matches!(response, slint::CloseRequestResponse::HideWindow)
+                && let Some(w) = weak.upgrade()
+            {
+                let _ = w.hide();
+            }
+        }
+    });
     // The sidebar is the window's: it leads the active pane (spec 10 §4.10).
     window.on_sidebar_clicked({
         let sidebar = sidebar.clone();
