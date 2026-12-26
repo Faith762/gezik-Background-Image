@@ -23,6 +23,8 @@ export component TabBar inherits Rectangle {
     callback tab-out(int, length, length, bool) -> bool;
     // Where a tab dragged from the other pane would go (-1: none).
     in property <int> insert-at: -1;
+    // Space reserved at the left edge (frameless window buttons overlay): tabs start after it.
+    in property <length> left-inset: 0px;
 
     // Equal-width tabs that shrink as more are opened, down to a minimum; then the strip scrolls.
     out property <length> tab-width: clamp(strip.width / max(1, root.tabs.length), 90px, 220px);
@@ -87,8 +89,8 @@ export component TabBar inherits Rectangle {
     }
 
     strip := Flickable {
-        x: Theme.inset;
-        width: root.width - plus.width - 2 * Theme.inset;
+        x: Theme.inset + root.left-inset;
+        width: root.width - plus.width - 2 * Theme.inset - root.left-inset;
         height: root.height;
         content-height: self.height;
         content-width: max(self.width, root.tabs.length * root.tab-width);
