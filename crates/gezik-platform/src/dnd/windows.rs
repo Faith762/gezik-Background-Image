@@ -7,14 +7,14 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::{
-    DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, GlobalFree, HWND, LPARAM, POINT, POINTL, WPARAM,
+    DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, E_FAIL, GlobalFree, HWND, LPARAM, POINT, POINTL,
+    S_OK, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0,
-    TYMED_HGLOBAL,
+    CLSCTX_INPROC_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IAdviseSink, IDataObject, IEnumFORMATETC,
+    IEnumSTATDATA, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
 };
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Ole::{
@@ -25,8 +25,8 @@ use windows::Win32::System::SystemServices::{MK_CONTROL, MK_LBUTTON, MK_RBUTTON,
 use windows::Win32::UI::Input::KeyboardAndMouse::SetCapture;
 use windows::Win32::UI::Shell::{
     CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, CLSID_DragDropHelper,
-    DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, HDROP,
-    IDropTargetHelper, SHDoDragDrop,
+    DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, DROPFILES,
+    HDROP, IDropTargetHelper, SHDoDragDrop,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GA_ROOT, GetAncestor, GetCursorPos, IsChild, PostMessageW, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
@@ -172,6 +172,34 @@ fn is_over_gezik(hwnd: HWND) -> bool {
         GetAncestor(under, GA_ROOT) == hwnd
     }
 }
+/// Builds a CF_HDROP HGLOBAL: DROPFILES header + double-NUL-terminated UTF-16 path list.
+fn build_hdrop(paths: &[PathBuf]) -> Option<HGLOBAL> {
+    use std::os::windows::ffi::OsStrExt;
+    let header_size = std::mem::size_of::<DROPFILES>();
+    let mut buffer: Vec<u8> = vec![0; header_size];
+    for path in paths {
+        for unit in path.as_os_str().encode_wide() {
+            buffer.extend_from_slice(&unit.to_le_bytes());
+        }
+        buffer.extend_from_slice(&0u16.to_le_bytes());
+    }
+    buffer.extend_from_slice(&0u16.to_le_bytes());
+    unsafe {
+        let header = buffer.as_mut_ptr() as *mut DROPFILES;
+        (*header).pFiles = header_size as u32;
+        (*header).pt = POINT { x: 0, y: 0 };
+        (*header).fNC = false.into();
+        (*header).fWide = true.into();
+    }
+    crate::clipboard::global_copy(&buffer)
+}
+
+/// Wraps the Shell data object (which has CFSTR_SHELLIDLIST) and adds CF_HDROP on top.
+/// Chrome uses ShellIDList; 7-Zip and Sandboxie need CF_HDROP.
+#[implement(IDataObject)]
+struct HdropData {
+    inner: IDataObject,
+    paths: Vec<PathBuf
 #[implement(IDropTarget)]
 struct Target {
     hwnd: HWND,
