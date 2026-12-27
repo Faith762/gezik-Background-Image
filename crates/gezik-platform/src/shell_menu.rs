@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::{E_INVALIDARG, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, ClientToScreen, EndPaint, PAINTSTRUCT};
+use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
@@ -29,6 +30,7 @@ use crate::{MenuOutcome, MenuTarget, ShellVerb};
 pub const FIRST_SHELL_ID: u32 = 4096;
 const LAST_SHELL_ID: u32 = 0x7FFF;
 const SUBCLASS_ID: usize = 0x6765_7A69;
+const DRIVE_CDROM: u32 = 5;
 
 thread_local! {
     /// The menu being tracked, so the subclass proc can forward submenu/owner-draw messages.
@@ -376,7 +378,6 @@ pub(crate) fn invoke_verb(owner: HWND, path: &Path, verb: &std::ffi::CStr) -> wi
 /// COM must be set up on the calling thread.
 pub(crate) fn verb_names(path: &Path) -> windows::core::Result<Vec<String>> {
     use windows::Win32::UI::WindowsAndMessaging::{GetMenuItemCount, GetMenuItemID};
-    use windows::Win32::Storage::FileSystem::{DRIVE_CDROM, GetDriveTypeW};
     unsafe {
         let menu = items_menu(HWND::default(), &[path.to_path_buf()])?;
         let hmenu = CreatePopupMenu()?;
