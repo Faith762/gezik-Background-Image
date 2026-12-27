@@ -118,7 +118,6 @@ fn is_optical_drive(path: &Path) -> bool {
 }
 unsafe fn context_menu_for(hwnd: HWND, target: &MenuTarget) -> windows::core::Result<IContextMenu> {
     match target {
-                MenuTarget::Item(path) if is_optical_drive(path) => Err(E_INVALIDARG.into()),
         MenuTarget::Item(path) => unsafe { items_menu(hwnd, std::slice::from_ref(path)) },
         MenuTarget::Items(paths) => match shared_parent(paths) {
             Some((parent, names)) => unsafe { children_object(hwnd, parent, &names) },
