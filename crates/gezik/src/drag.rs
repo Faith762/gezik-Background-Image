@@ -1,4 +1,4 @@
-//! Dragging files with the mouse. Inside the window the drag is Gezik's own: Slint reports
+﻿//! Dragging files with the mouse. Inside the window the drag is Gezik's own: Slint reports
 //! presses, moves and releases on entries and draws the dragged items; this finds the drop
 //! target from the window geometry (`gezik_core::drag`) and drops through the engine, so a
 //! drop is a job like any other and Ctrl+Z undoes it.
@@ -863,7 +863,13 @@ impl Drags {
                 Phase::Offer(d) => (d, false),
                 _ => return,
             };
-            let hit = drag::hit(&layout, d.x, d.y, d.all_dirs);
+            let raw_hit = drag::hit(&layout, d.x, d.y, d.all_dirs);
+            let at_edge = ghost
+                && (d.x <= 4.0
+                    || d.y <= 4.0
+                    || d.x >= layout.width - 4.0
+                    || d.y >= layout.height - 4.0);
+            let hit = if at_edge { Hit::Outside } else { raw_hit };
             (d.x, d.y, self.resolve(&window, hit, d), ghost)
         };
         if ghost && target.hit == Hit::Outside && !self.0.handoff_failed.get() && self.0.attached.borrow().is_some() {
