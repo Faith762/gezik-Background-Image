@@ -156,38 +156,24 @@ fn set_bytes(data: &IDataObject, name: PCWSTR, bytes: &[u8]) {
     }
 }
 fn is_over_gezik(hwnd: HWND) -> bool {
-    use std::io::Write;
-    let log = |line: &str| {
-        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(r"C:\Gezik\diag.log") {
-            let _ = writeln!(f, "{line}");
-        }
-    };
     unsafe {
-        let cc = crate::pointer::client_cursor(hwnd);
-        if cc.is_none() {
-            log("is_over_gezik: client_cursor=None -> false");
-            return false;
-        }
         let mut pt = POINT::default();
+
         if GetCursorPos(&mut pt).is_err() {
-            log("is_over_gezik: GetCursorPos failed -> false");
             return false;
         }
+
         let under = WindowFromPoint(pt);
+
         if under.0.is_null() {
-            log("is_over_gezik: WindowFromPoint null -> false");
             return false;
         }
-        let child = IsChild(hwnd, under).as_bool();
-        let root_same = GetAncestor(under, GA_ROOT) == hwnd;
-        log(&format!(
-            "is_over_gezik: cursor=({},{}) under={:?} hwnd={:?} child={} root_same={}",
-            pt.x, pt.y, under.0, hwnd.0, child, root_same
-        ));
-        if under == hwnd || child {
+
+        if under == hwnd || IsChild(hwnd, under).as_bool() {
             return true;
         }
-        root_same
+
+        GetAncestor(under, GA_ROOT) == hwnd
     }
 }
 /// Builds a CF_HDROP HGLOBAL: DROPFILES header + double-NUL-terminated UTF-16 path list.
