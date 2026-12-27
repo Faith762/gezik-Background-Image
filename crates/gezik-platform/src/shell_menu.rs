@@ -110,9 +110,13 @@ fn submenu_places(subs: &[ShellSubmenu<'_>], extra: usize) -> Vec<(usize, u32)> 
     order.sort_by_key(|i| subs[*i].at);
     order.into_iter().enumerate().map(|(inserted, i)| (i, (subs[i].at.min(extra) + inserted) as u32)).collect()
 }
-
+fn is_optical_drive(path: &Path) -> bool {
+    let text: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    unsafe { GetDriveTypeW(PCWSTR(text.as_ptr())) == DRIVE_CDROM }
+}
 unsafe fn context_menu_for(hwnd: HWND, target: &MenuTarget) -> windows::core::Result<IContextMenu> {
     match target {
+                MenuTarget::Item(path) if is_optical_drive(path) => Err(E_INVALIDARG.into()),
         MenuTarget::Item(path) => unsafe { items_menu(hwnd, std::slice::from_ref(path)) },
         MenuTarget::Items(paths) => match shared_parent(paths) {
             Some((parent, names)) => unsafe { children_object(hwnd, parent, &names) },
@@ -372,6 +376,7 @@ pub(crate) fn invoke_verb(owner: HWND, path: &Path, verb: &std::ffi::CStr) -> wi
 /// COM must be set up on the calling thread.
 pub(crate) fn verb_names(path: &Path) -> windows::core::Result<Vec<String>> {
     use windows::Win32::UI::WindowsAndMessaging::{GetMenuItemCount, GetMenuItemID};
+    use windows::Win32::Storage::FileSystem::{DRIVE_CDROM, GetDriveTypeW};
     unsafe {
         let menu = items_menu(HWND::default(), &[path.to_path_buf()])?;
         let hmenu = CreatePopupMenu()?;
