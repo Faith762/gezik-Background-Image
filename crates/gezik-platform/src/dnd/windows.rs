@@ -6,9 +6,10 @@ mod virtual_files;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use windows::Win32::Foundation::{
-    DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, E_FAIL, GlobalFree, HWND, LPARAM, POINT, POINTL,
+    DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, E_FAIL, GlobalFree, HGLOBAL, HWND, LPARAM, POINT, POINTL,
     S_OK, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::ScreenToClient;
@@ -199,7 +200,9 @@ fn build_hdrop(paths: &[PathBuf]) -> Option<HGLOBAL> {
 #[implement(IDataObject)]
 struct HdropData {
     inner: IDataObject,
-    paths: Vec<PathBuf
+    paths: Vec<PathBuf>,
+}
+
 #[implement(IDropTarget)]
 struct Target {
     hwnd: HWND,
