@@ -1,4 +1,4 @@
-//! Windows: Gezik's own OLE drop target in place of winit's (which only reports paths, with
+﻿//! Windows: Gezik's own OLE drop target in place of winit's (which only reports paths, with
 //! no position or keys), and the Shell's drag image over the window.
 
 mod virtual_files;
@@ -28,7 +28,9 @@ use windows::Win32::UI::Shell::{
     DROPDESCRIPTION, DROPIMAGE_COPY, DROPIMAGE_INVALID, DROPIMAGE_LINK, DROPIMAGE_MOVE, DROPIMAGE_NONE, HDROP,
     IDropTargetHelper, SHDoDragDrop,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, PostMessageW, WM_LBUTTONUP, WM_RBUTTONUP};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GA_ROOT, GetAncestor, GetCursorPos, IsChild, PostMessageW, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
+};
 use windows_core::{BOOL, HRESULT, PCWSTR, Ref, implement};
 
 use super::{Allowed, Answer, DragEnd, DropHandler, Effect, Keys, Offer};
@@ -151,7 +153,25 @@ fn set_bytes(data: &IDataObject, name: PCWSTR, bytes: &[u8]) {
         }
     }
 }
-
+fn is_over_gezik(hwnd: HWND) -> bool {
+    unsafe {
+        if crate::pointer::client_cursor(hwnd).is_none() {
+            return false;
+        }
+        let mut pt = POINT::default();
+        if GetCursorPos(&mut pt).is_err() {
+            return false;
+        }
+        let under = WindowFromPoint(pt);
+        if under.0.is_null() {
+            return false;
+        }
+        if under == hwnd || IsChild(hwnd, under).as_bool() {
+            return true;
+        }
+        GetAncestor(under, GA_ROOT) == hwnd
+    }
+}
 #[implement(IDropTarget)]
 struct Target {
     hwnd: HWND,
@@ -310,6 +330,9 @@ impl Registration {
         let (folder, names) = crate::shell_menu::shared_parent(paths).ok_or("the items are not in one folder")?;
         let data: IDataObject =
             unsafe { crate::shell_menu::children_object(self.hwnd, folder, &names) }.map_err(|e| e.to_string())?;
+        if paths_in(&data).is_empty() {
+            eprintln!("gezik: outgoing data object has no CF_HDROP");
+        }
         let source = Rc::new(SourceState { hwnd: self.hwnd, right, ended: Cell::new(Next::Go) });
         let drop_source: IDropSource = Source(source.clone()).into();
         let effects = DROPEFFECT(DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0);
@@ -355,7 +378,7 @@ impl IDropSource_Impl for Source_Impl {
         let button = if self.0.right { MK_RBUTTON } else { MK_LBUTTON };
         let down = state.0 & button.0 != 0;
         // Asked only while the button is down: a release over the window drops on it.
-        let over = down && crate::pointer::client_cursor(self.0.hwnd).is_some();
+        let over = down && is_over_gezik(self.0.hwnd);
         let next = next_step(escape.as_bool(), down, over);
         self.0.ended.set(next);
         match next {
