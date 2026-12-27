@@ -51,8 +51,9 @@ export component ScrollBar inherits TouchArea {
         width: 12px;
         height: root.thumb-height;
         border-radius: 6px;
-        background: root.has-hover || root.dragging ? Theme.scrollbar-hover : Theme.scrollbar;
+                background: root.has-hover || root.dragging ? Theme.scrollbar-hover : Theme.scrollbar;
     }
+}
 
 // Stands in for std-widgets' ScrollView (same property names), so their scroll code and
 // system-colored bars stay out of the exe.
