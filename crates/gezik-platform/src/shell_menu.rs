@@ -1,4 +1,4 @@
-//! Windows: the Explorer context menu for a file/folder or a folder's background, with
+﻿//! Windows: the Explorer context menu for a file/folder or a folder's background, with
 //! Gezik's own items inserted at the top.
 
 use std::cell::RefCell;
@@ -11,9 +11,9 @@ use windows::Win32::Graphics::Gdi::{BeginPaint, ClientToScreen, EndPaint, PAINTS
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    CMF_CANRENAME, CMF_NORMAL, CMINVOKECOMMANDINFO, DefSubclassProc, GCS_VERBA, IContextMenu, IContextMenu2,
-    IContextMenu3, IShellFolder, RemoveWindowSubclass, SEE_MASK_FLAG_NO_UI, SHBindToParent, SHGetDesktopFolder,
-    SHParseDisplayName, SetWindowSubclass,
+    CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMINVOKECOMMANDINFO, DefSubclassProc, GCS_VERBA, IContextMenu,
+    IContextMenu2, IContextMenu3, IShellFolder, RemoveWindowSubclass, SEE_MASK_FLAG_NO_UI, SHBindToParent,
+    SHGetDesktopFolder, SHParseDisplayName, SetWindowSubclass,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, HMENU, InsertMenuW, MF_BYPOSITION, MF_GRAYED, MF_POPUP,
@@ -86,9 +86,11 @@ fn escape_ampersands(text: &str) -> String {
     text.replace('&', "&&")
 }
 
-/// Without CMF_CANRENAME the Shell leaves its "Rename" out.
+/// Without CMF_CANRENAME the Shell leaves its "Rename" out. CMF_EXTENDEDVERBS is required
+/// for extended verbs such as "Run as administrator" (runas).
 fn query_flags(can_rename: bool) -> u32 {
-    if can_rename { CMF_NORMAL | CMF_CANRENAME } else { CMF_NORMAL }
+    let base = CMF_NORMAL | CMF_EXTENDEDVERBS;
+    if can_rename { base | CMF_CANRENAME } else { base }
 }
 
 /// Gezik's own item ids must be in 1..FIRST_SHELL_ID (0 means "dismissed", the rest are Shell ids).
