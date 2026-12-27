@@ -30,7 +30,8 @@ use windows::Win32::UI::Shell::{
     HDROP, IDropTargetHelper, SHDoDragDrop,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GetAncestor, GetCursorPos, IsChild, PostMessageW, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
+    GA_ROOT, GetAncestor, GetCursorPos, IsChild, IsZoomed, PostMessageW, ShowWindow, SW_MAXIMIZE,
+    SW_RESTORE, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
 };
 use windows_core::{BOOL, HRESULT, PCWSTR, Ref, implement};
 
@@ -155,22 +156,38 @@ fn set_bytes(data: &IDataObject, name: PCWSTR, bytes: &[u8]) {
     }
 }
 fn is_over_gezik(hwnd: HWND) -> bool {
+    use std::io::Write;
+    let log = |line: &str| {
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(r"C:\Gezik\diag.log") {
+            let _ = writeln!(f, "{line}");
+        }
+    };
     unsafe {
-        if crate::pointer::client_cursor(hwnd).is_none() {
+        let cc = crate::pointer::client_cursor(hwnd);
+        if cc.is_none() {
+            log("is_over_gezik: client_cursor=None -> false");
             return false;
         }
         let mut pt = POINT::default();
         if GetCursorPos(&mut pt).is_err() {
+            log("is_over_gezik: GetCursorPos failed -> false");
             return false;
         }
         let under = WindowFromPoint(pt);
         if under.0.is_null() {
+            log("is_over_gezik: WindowFromPoint null -> false");
             return false;
         }
-        if under == hwnd || IsChild(hwnd, under).as_bool() {
+        let child = IsChild(hwnd, under).as_bool();
+        let root_same = GetAncestor(under, GA_ROOT) == hwnd;
+        log(&format!(
+            "is_over_gezik: cursor=({},{}) under={:?} hwnd={:?} child={} root_same={}",
+            pt.x, pt.y, under.0, hwnd.0, child, root_same
+        ));
+        if under == hwnd || child {
             return true;
         }
-        GetAncestor(under, GA_ROOT) == hwnd
+        root_same
     }
 }
 /// Builds a CF_HDROP HGLOBAL: DROPFILES header + double-NUL-terminated UTF-16 path list.
@@ -363,6 +380,15 @@ impl Registration {
             unsafe { crate::shell_menu::children_object(self.hwnd, folder, &names) }.map_err(|e| e.to_string())?;
         if paths_in(&data).is_empty() {
             eprintln!("gezik: outgoing data object has no CF_HDROP");
+        }        // Maximized window covers the whole screen -> cursor can't reach any target
+        // behind it. Restore during the drag, re-maximize after.
+        let was_maximized = unsafe { IsZoomed(self.hwnd).as_bool() };
+        if was_maximized {
+            unsafe { let _ = ShowWindow(self.hwnd, SW_RESTORE); }
+            for _ in 0..40 {
+                if !unsafe { IsZoomed(self.hwnd).as_bool() } { break; }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
         }
         let source = Rc::new(SourceState { hwnd: self.hwnd, right, ended: Cell::new(Next::Go) });
         let drop_source: IDropSource = Source(source.clone()).into();
@@ -370,6 +396,9 @@ impl Registration {
         // Its result cannot tell a cancel from an optimized move (both "none"), so the source
         // remembers how the loop ended.
         let result = unsafe { SHDoDragDrop(Some(self.hwnd), &data, &drop_source, effects) };
+        if was_maximized {
+            unsafe { let _ = ShowWindow(self.hwnd, SW_MAXIMIZE); }
+        }
         if source.ended.get() == Next::Returned {
             // The button is still down: the window takes the mouse back, so the drag goes on
             // in Gezik even when the pointer leaves again.
@@ -408,9 +437,12 @@ impl IDropSource_Impl for Source_Impl {
     fn QueryContinueDrag(&self, escape: BOOL, state: MODIFIERKEYS_FLAGS) -> HRESULT {
         let button = if self.0.right { MK_RBUTTON } else { MK_LBUTTON };
         let down = state.0 & button.0 != 0;
-        // Asked only while the button is down: a release over the window drops on it.
         let over = down && is_over_gezik(self.0.hwnd);
         let next = next_step(escape.as_bool(), down, over);
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(r"C:\Gezik\diag.log") {
+            use std::io::Write;
+            let _ = writeln!(f, "QCD: escape={} down={} over_gezik={} -> {:?}", escape.as_bool(), down, over, next);
+        }
         self.0.ended.set(next);
         match next {
             Next::Go => HRESULT(0),
