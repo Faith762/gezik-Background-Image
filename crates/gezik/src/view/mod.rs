@@ -1,4 +1,4 @@
-//! The file view: what the active tab shows, the selection, and how both reach Slint.
+﻿//! The file view: what the active tab shows, the selection, and how both reach Slint.
 //! Navigation hands it each loaded listing and takes the selection back as a `ViewState`.
 
 mod columns;
@@ -1212,7 +1212,19 @@ impl View {
     }
 
     pub fn find_prefix(&self, typed: &str) -> Option<usize> {
-        self.0.data.borrow().listing.find_prefix(typed)
+        let data = self.0.data.borrow();
+        let len = data.listing.len();
+        if len == 0 {
+            return None;
+        }
+        let start = data.selection.focus().map_or(0, |f| (f + 1) % len);
+        (0..len).find_map(|off| {
+            let i = (start + off) % len;
+            data.listing
+                .shown_name_at(i)
+                .is_some_and(|n| crate::keys::starts_with_lowercase(n, typed))
+                .then_some(i)
+        })
     }
 
     /// A left press on entry `index`: plain selects only it, Ctrl flips it, Shift selects
