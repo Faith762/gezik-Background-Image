@@ -10,13 +10,13 @@ export component ScrollBar inherits TouchArea {
     in property <length> page-size;
     // The user moved it (a drag, a click above or below the thumb).
     callback moved-by-user();
-    property <length> track: self.height - 6px;
-    property <length> thumb-height: min(self.track, max(24px, self.track * (self.page-size / max(1px, self.maximum + self.page-size))));
-    property <length> thumb-y: 3px + (self.track - self.thumb-height) * (-self.value / max(1px, self.maximum));
+    property <length> track: self.height - 8px;
+    property <length> thumb-height: min(self.track, max(40px, self.track * (self.page-size / max(1px, self.maximum + self.page-size))));
+    property <length> thumb-y: 4px + (self.track - self.thumb-height) * (-self.value / max(1px, self.maximum));
     property <length> pressed-value;
     property <bool> dragging;
 
-    width: 10px;
+    width: 18px;
     visible: self.maximum > 0;
 
     // On the thumb a press starts a drag; above or below it, it scrolls one page.
@@ -46,14 +46,13 @@ export component ScrollBar inherits TouchArea {
     }
 
     Rectangle {
-        x: 1px;
+        x: 2px;
         y: root.thumb-y;
-        width: 6px;
+        width: 12px;
         height: root.thumb-height;
-        border-radius: 3px;
+        border-radius: 6px;
         background: root.has-hover || root.dragging ? Theme.scrollbar-hover : Theme.scrollbar;
     }
-}
 
 // Stands in for std-widgets' ScrollView (same property names), so their scroll code and
 // system-colored bars stay out of the exe.
