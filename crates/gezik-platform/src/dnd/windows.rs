@@ -212,13 +212,6 @@ fn build_hdrop(paths: &[PathBuf]) -> Option<HGLOBAL> {
     crate::clipboard::global_copy(&buffer)
 }
 
-/// Wraps the Shell data object (which has CFSTR_SHELLIDLIST) and adds CF_HDROP on top.
-/// Chrome uses ShellIDList; 7-Zip and Sandboxie need CF_HDROP.
-#[implement(IDataObject)]
-struct HdropData {
-    inner: IDataObject,
-    paths: Vec<PathBuf>,
-}
 
 #[implement(IDropTarget)]
 struct Target {
