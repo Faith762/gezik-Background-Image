@@ -30,8 +30,7 @@ use windows::Win32::UI::Shell::{
     HDROP, IDropTargetHelper, SHDoDragDrop,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GetAncestor, GetCursorPos, IsChild, IsZoomed, PostMessageW, ShowWindow, SW_MAXIMIZE,
-    SW_RESTORE, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
+    GA_ROOT, GetAncestor, GetCursorPos, IsChild, PostMessageW, WM_LBUTTONUP, WM_RBUTTONUP, WindowFromPoint,
 };
 use windows_core::{BOOL, HRESULT, PCWSTR, Ref, implement};
 
@@ -359,25 +358,12 @@ impl Registration {
             unsafe { crate::shell_menu::children_object(self.hwnd, folder, &names) }.map_err(|e| e.to_string())?;
         if paths_in(&data).is_empty() {
             eprintln!("gezik: outgoing data object has no CF_HDROP");
-        }        // Maximized window covers the whole screen -> cursor can't reach any target
-        // behind it. Restore during the drag, re-maximize after.
-        let was_maximized = unsafe { IsZoomed(self.hwnd).as_bool() };
-        if was_maximized {
-            unsafe { let _ = ShowWindow(self.hwnd, SW_RESTORE); }
-            for _ in 0..40 {
-                if !unsafe { IsZoomed(self.hwnd).as_bool() } { break; }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-        }
-        let source = Rc::new(SourceState { hwnd: self.hwnd, right, ended: Cell::new(Next::Go) });
+        }        let source = Rc::new(SourceState { hwnd: self.hwnd, right, ended: Cell::new(Next::Go), left: Cell::new(false) });
         let drop_source: IDropSource = Source(source.clone()).into();
         let effects = DROPEFFECT(DROPEFFECT_COPY.0 | DROPEFFECT_MOVE.0);
         // Its result cannot tell a cancel from an optimized move (both "none"), so the source
         // remembers how the loop ended.
         let result = unsafe { SHDoDragDrop(Some(self.hwnd), &data, &drop_source, effects) };
-        if was_maximized {
-            unsafe { let _ = ShowWindow(self.hwnd, SW_MAXIMIZE); }
-        }
         if source.ended.get() == Next::Returned {
             // The button is still down: the window takes the mouse back, so the drag goes on
             // in Gezik even when the pointer leaves again.
@@ -407,6 +393,9 @@ struct SourceState {
     right: bool,
     /// How the drag loop ended (`Go` while it runs).
     ended: Cell<Next>,
+    /// The pointer has been off Gezik during this loop. It can start over Gezik (Alt held),
+    /// and only a pointer that left can come back.
+    left: Cell<bool>,
 }
 
 #[implement(IDropSource)]
@@ -416,7 +405,11 @@ impl IDropSource_Impl for Source_Impl {
     fn QueryContinueDrag(&self, escape: BOOL, state: MODIFIERKEYS_FLAGS) -> HRESULT {
         let button = if self.0.right { MK_RBUTTON } else { MK_LBUTTON };
         let down = state.0 & button.0 != 0;
-        let over = down && is_over_gezik(self.0.hwnd);
+        let on_gezik = is_over_gezik(self.0.hwnd);
+        if !on_gezik {
+            self.0.left.set(true);
+        }
+        let over = down && on_gezik && self.0.left.get();
         let next = next_step(escape.as_bool(), down, over);
         if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(r"C:\Gezik\diag.log") {
             use std::io::Write;
