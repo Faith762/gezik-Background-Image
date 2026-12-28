@@ -1217,7 +1217,10 @@ impl View {
         if len == 0 {
             return None;
         }
-        let start = data.selection.focus().map_or(0, |f| (f + 1) % len);
+        // One letter goes on past the focused entry; a longer name being typed stays on it
+        // while it still matches.
+        let skip = usize::from(typed.chars().count() == 1);
+        let start = data.selection.focus().map_or(0, |f| (f + skip) % len);
         (0..len).find_map(|off| {
             let i = (start + off) % len;
             data.listing
