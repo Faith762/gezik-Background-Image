@@ -427,6 +427,13 @@ pub fn start_program(program: &str, args: Vec<OsString>, dir: &Path) -> Result<(
     start(&launch)
 }
 
+/// Starts the program or script `file` from its own folder, as a double-click in Explorer
+/// does; `admin` asks for it to run as administrator (the UAC prompt).
+pub fn run_program(file: &Path, admin: bool) -> Result<(), TerminalError> {
+    let dir = file.parent().unwrap_or(file).to_path_buf();
+    start(&Launch { program: file.into(), args: Vec::new(), dir, elevated: admin })
+}
+
 /// The cmd-run program's name when one of `launch`'s arguments is not safe for cmd (Windows).
 fn cmd_refuses(launch: &Launch, windows: bool) -> Option<String> {
     let cmd = through_cmd([&*launch.program.to_string_lossy()]).filter(|_| windows)?;
