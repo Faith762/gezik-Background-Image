@@ -4,6 +4,7 @@
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LWIN, VK_MENU, VK_RWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
     GA_ROOT, GetAncestor, GetClientRect, GetCursorPos, PostMessageW, WM_MOUSEMOVE, WindowFromPoint,
 };
@@ -21,6 +22,25 @@ pub fn catch_up_pointer(window: &impl HasWindowHandle) {
     let Some(cursor) = client_cursor(hwnd) else { return };
     // SAFETY: a plain Win32 call on Gezik's own window.
     let _ = unsafe { PostMessageW(Some(hwnd), WM_MOUSEMOVE, WPARAM(0), LPARAM(mouse_lparam(cursor.x, cursor.y))) };
+}
+
+/// Whether a drag from `window` belongs to the system now: another program's window (or the
+/// taskbar, or the desktop) is under the pointer, even inside `window`'s rectangle, or Alt or
+/// the Windows key is down. The key is seen while Gezik is still in front, so the system's
+/// drag is already running when Alt+Tab switches away.
+pub fn drag_must_leave(window: &impl HasWindowHandle) -> bool {
+    let Ok(handle) = window.window_handle() else { return false };
+    let RawWindowHandle::Win32(win32) = handle.as_raw() else { return false };
+    let hwnd = HWND(win32.hwnd.get() as *mut _);
+    let mut cursor = POINT::default();
+    // SAFETY: plain Win32 calls with a valid out pointer.
+    unsafe {
+        let held = |key: u16| GetAsyncKeyState(i32::from(key)) < 0;
+        held(VK_MENU.0)
+            || held(VK_LWIN.0)
+            || held(VK_RWIN.0)
+            || (GetCursorPos(&mut cursor).is_ok() && GetAncestor(WindowFromPoint(cursor), GA_ROOT) != hwnd)
+    }
 }
 
 /// The pointer in `hwnd`'s client coordinates, if it is over its client area and no other

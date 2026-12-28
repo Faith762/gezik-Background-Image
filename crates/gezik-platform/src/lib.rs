@@ -140,7 +140,12 @@ mod shell_menu;
 #[cfg(windows)]
 pub use keyboard::{ModifierKeys, modifier_keys_down};
 #[cfg(windows)]
-pub use pointer::catch_up_pointer;
+pub use pointer::{catch_up_pointer, drag_must_leave};
+/// Only Windows needs to ask: elsewhere the window's edge decides.
+#[cfg(not(windows))]
+pub fn drag_must_leave(_window: &impl raw_window_handle::HasWindowHandle) -> bool {
+    false
+}
 #[cfg(windows)]
 pub use properties::show_properties;
 #[cfg(windows)]
