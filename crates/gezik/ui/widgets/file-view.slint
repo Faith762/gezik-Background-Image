@@ -859,49 +859,49 @@ export component FileView inherits Rectangle {
                             }
                         }
                     }
-                    if root.col-folder > 0 && root.mode == 0: Text {
+                    if root.col-folder > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-folder;
                         text: entry.file.folder;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-match > 0 && root.mode == 0: Text {
+                    if root.col-match > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-match;
                         text: entry.file.found;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.text-color;
                     }
-                    if root.col-git > 0 && root.mode == 0: Text {
+                    if root.col-git > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-git;
                         text: entry.file.git-text;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-modified > 0 && root.mode == 0: Text {
+                    if root.col-modified > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-modified;
                         text: entry.file.modified;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-created > 0 && root.mode == 0: Text {
+                    if root.col-created > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-created;
                         text: entry.file.created;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-type > 0 && root.mode == 0: Text {
+                    if root.col-type > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-type;
                         text: entry.file.type-name;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-size > 0 && root.mode == 0: Text {
+                    if root.col-size > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-size;
                         text: entry.file.size;
                         opacity: entry.file.size-stale ? 0.55 : 1;
@@ -910,14 +910,14 @@ export component FileView inherits Rectangle {
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-tags > 0 && root.mode == 0: Text {
+                    if root.col-tags > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-tags;
                         text: entry.file.tag-names;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-rating > 0 && root.mode == 0: Text {
+                    if root.col-rating > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-rating;
                         text: entry.file.rating;
                         opacity: entry.file.rating-faint ? 0.45 : 1;
@@ -925,14 +925,14 @@ export component FileView inherits Rectangle {
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-comment > 0 && root.mode == 0: Text {
+                    if root.col-comment > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-comment;
                         text: entry.file.comment;
                         vertical-alignment: center;
                         overflow: elide;
                         color: entry.muted-color;
                     }
-                    if root.col-packed > 0 && root.mode == 0: Text {
+                    if root.col-packed > 0 && root.mode == 0 && entry.index != root.renaming-index: Text {
                         width: root.col-packed;
                         text: entry.file.packed;
                         horizontal-alignment: right;

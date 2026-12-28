@@ -58,42 +58,61 @@ export component RenameField inherits Rectangle {
             return reject;
         }
 
-        input := TextInput {
+        Rectangle {
             x: 3px;
             width: parent.width - 6px;
             height: parent.height;
-            vertical-alignment: center;
-            horizontal-alignment: root.centered ? center : left;
-            single-line: true;
-            text <=> root.text;
-            color: Theme.foreground;
-            selection-background-color: Theme.selection;
-            selection-foreground-color: Theme.selection-foreground;
-            init => {
-                root.mine = root.generation;
-                self.focus();
-                root.focused = self.has-focus;
-                if root.applied != root.generation {
-                    self.set-selection-offsets(0, root.select-end);
-                }
-            }
-            edited => {
-                root.applied = root.generation;
-                root.done = false;
-                root.edited(self.text);
-            }
-            accepted => {
-                root.accepted(self.text);
-            }
-            changed has-focus => {
-                // A late change of an older field (after Tab opened the next one) must not
-                // overwrite the focus the new field has just taken.
-                if root.mine == root.generation {
+            clip: true;
+
+            input := TextInput {
+                // As wide as the whole name, so the box can slide over it to the cursor.
+                width: max(parent.width, self.preferred-width + 4px);
+                height: parent.height;
+                vertical-alignment: center;
+                horizontal-alignment: root.centered ? center : left;
+                single-line: true;
+                text <=> root.text;
+                color: Theme.foreground;
+                selection-background-color: Theme.selection;
+                selection-foreground-color: Theme.selection-foreground;
+                init => {
+                    root.mine = root.generation;
+                    self.focus();
                     root.focused = self.has-focus;
+                    if root.applied != root.generation {
+                        self.set-selection-offsets(0, root.select-end);
+                    }
                 }
-                if !self.has-focus && !root.done {
-                    root.done = true;
-                    root.blurred(self.text, root.mine);
+                // Keeps the cursor in sight: arrows, Home/End, clicks and drag selection.
+                cursor-position-changed(at) => {
+                    if at.x + self.x < 2px {
+                        self.x = min(0px, 2px - at.x);
+                    } else if at.x + self.x > parent.width - 2px {
+                        self.x = parent.width - 2px - at.x;
+                    }
+                }
+                // Never leaves a gap at the right once the name got shorter.
+                changed width => {
+                    self.x = max(self.x, parent.width - self.width);
+                }
+                edited => {
+                    root.applied = root.generation;
+                    root.done = false;
+                    root.edited(self.text);
+                }
+                accepted => {
+                    root.accepted(self.text);
+                }
+                changed has-focus => {
+                    // A late change of an older field (after Tab opened the next one) must not
+                    // overwrite the focus the new field has just taken.
+                    if root.mine == root.generation {
+                        root.focused = self.has-focus;
+                    }
+                    if !self.has-focus && !root.done {
+                        root.done = true;
+                        root.blurred(self.text, root.mine);
+                    }
                 }
             }
         }
