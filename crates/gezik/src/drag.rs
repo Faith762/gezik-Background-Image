@@ -165,6 +165,8 @@ struct Inner {
     /// Waits for a pane that sprang open to show its folder, to find the target there anew.
     settle_timer: Timer,
     scroll_timer: Timer,
+    /// Watches for a drag that must go to the system while no pointer event says so.
+    leave_timer: Timer,
     /// The window's drop target for other programs.
     attached: RefCell<Option<Attached>>,
     /// A drag outside the window that Gezik drives itself (X11).
@@ -347,6 +349,7 @@ impl Drags {
             spring_timer: Timer::default(),
             settle_timer: Timer::default(),
             scroll_timer: Timer::default(),
+            leave_timer: Timer::default(),
             attached: RefCell::default(),
             outside: RefCell::default(),
             detach_later: Cell::new(false),
@@ -751,6 +754,29 @@ impl Drags {
             virtual_files: None,
             inside: None,
         });
+        self.watch_leave();
+    }
+
+    /// While Gezik draws the drag, asks now and then whether it must go to the system: after
+    /// Alt+Tab the window gets no moves over the program that came to the front.
+    fn watch_leave(&self) {
+        let id = crate::windows::current();
+        self.0.leave_timer.start(TimerMode::Repeated, SCROLL_STEP, move || {
+            // Outside the timer's callback: the system's drag loop blocks until the drop.
+            let _ = slint::invoke_from_event_loop(move || {
+                crate::windows::with_window(id, |_| with_current(|drags| drags.leave_step()));
+            });
+        });
+    }
+
+    fn leave_step(&self) {
+        if !self.is_active() {
+            return self.0.leave_timer.stop();
+        }
+        let Some(window) = self.0.window.upgrade() else { return };
+        if !self.0.handoff_failed.get() && gezik_platform::drag_must_leave(&window.window().window_handle()) {
+            self.update();
+        }
     }
 
     /// A button came up. Returns whether a drag used it (then it is no click and no menu).
@@ -863,13 +889,8 @@ impl Drags {
                 Phase::Offer(d) => (d, false),
                 _ => return,
             };
-            let raw_hit = drag::hit(&layout, d.x, d.y, d.all_dirs);
-            let at_edge = ghost
-                && (d.x <= 4.0
-                    || d.y <= 4.0
-                    || d.x >= layout.width - 4.0
-                    || d.y >= layout.height - 4.0);
-            let hit = if at_edge { Hit::Outside } else { raw_hit };
+            let leave = ghost && gezik_platform::drag_must_leave(&window.window().window_handle());
+            let hit = if leave { Hit::Outside } else { drag::hit(&layout, d.x, d.y, d.all_dirs) };
             (d.x, d.y, self.resolve(&window, hit, d), ghost)
         };
         if ghost && target.hit == Hit::Outside && !self.0.handoff_failed.get() && self.0.attached.borrow().is_some() {
@@ -1557,6 +1578,7 @@ impl Drags {
         if let Some(window) = self.0.window.upgrade() {
             window.set_drag_active(true);
         }
+        self.watch_leave();
         if place {
             self.update();
         }
