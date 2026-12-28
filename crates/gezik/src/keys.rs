@@ -465,7 +465,15 @@ impl TypeAhead {
         }
         self.last = Some(now);
         self.typed.extend(c.to_lowercase());
-        find(&self.typed)
+        // The same letter again and again ("o", "o", "o") walks through the names that start
+        // with it, as in Explorer, and does not look for a name starting "ooo".
+        let first = self.typed.chars().next();
+        match first {
+            Some(first) if self.typed.chars().all(|typed| typed == first) => {
+                find(&self.typed[..first.len_utf8()])
+            }
+            _ => find(&self.typed),
+        }
     }
 }
 
@@ -1153,6 +1161,15 @@ mod tests {
         assert_eq!(t.type_char('d', t0 + Duration::from_millis(900), names(&list)), Some(2));
         assert_eq!(t.type_char('c', t0 + Duration::from_millis(2500), names(&list)), Some(3), "a pause starts over");
         assert_eq!(t.type_char('z', t0 + Duration::from_millis(5000), names(&list)), None);
+    }
+
+    #[test]
+    fn a_repeated_letter_searches_for_the_letter_alone() {
+        let list = ["Omega", "Orange"];
+        let mut t = TypeAhead::new();
+        let t0 = Instant::now();
+        assert_eq!(t.type_char('o', t0, names(&list)), Some(0));
+        assert_eq!(t.type_char('O', t0 + Duration::from_millis(200), names(&list)), Some(0));
     }
 
     #[test]

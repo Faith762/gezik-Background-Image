@@ -910,6 +910,16 @@ pub const GEZIK_IDS_END: u32 = 4096;
 pub const BROWSE_ARCHIVE: u32 = 3200;
 /// An archive's row: opened with the system's program for it.
 pub const OPEN_SYSTEM_APP: u32 = 3201;
+/// Windows, a program's row: Open and Run as administrator, above everything else.
+pub const RUN_PROGRAM: u32 = 3210;
+pub const RUN_AS_ADMIN: u32 = 3211;
+
+/// Whether `path` is a program or script Windows can also start as administrator.
+fn is_program(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ["exe", "bat", "cmd", "com"].iter().any(|run| ext.eq_ignore_ascii_case(run)))
+}
 /// The header menu's Packed column, offered only inside an archive.
 pub const PACKED_COLUMN: u32 = 3202;
 /// A folder's row inside an archive: in a new tab.
@@ -1668,6 +1678,14 @@ impl Menus {
             if crate::panes::active_view().shows_duplicates() {
                 list.extend(owned(duplicate_select_items()));
             }
+        }
+        // Last, so nothing added above (Extract, Compress…) goes on top of them.
+        if native && !is_dir && is_program(&path) {
+            let first = [(RUN_PROGRAM, t!("Open").into_owned()), (RUN_AS_ADMIN, t!("Run as administrator").into_owned())];
+            for sub in &mut subs {
+                sub.at += first.len();
+            }
+            list.splice(0..0, first);
         }
         self.open(Subject::Row(path.clone()), list, subs, MenuTarget::Item(path), x, y, at);
     }
@@ -2767,6 +2785,15 @@ impl Menus {
             (CLOSE_OTHER_TABS, Subject::Tab(id, ..)) => {
                 if let Some(i) = crate::panes::active_nav().tab_index(id) {
                     crate::panes::active_nav().close_other_tabs(i);
+                }
+            }
+            (RUN_PROGRAM | RUN_AS_ADMIN, Subject::Row(path)) => {
+                use gezik_platform::terminal::{TerminalError, run_program};
+                // A cancelled UAC prompt is the person's own answer: nothing to report.
+                if let Err(TerminalError::Failed(why)) = run_program(&path, id == RUN_AS_ADMIN)
+                    && let Some(window) = self.window.upgrade()
+                {
+                    window.set_status(t!("Cannot open {}: {}", path.display(), why).into());
                 }
             }
             (OPEN | OPEN_DEFAULT | OPEN_SYSTEM_APP, Subject::Row(path)) => {
